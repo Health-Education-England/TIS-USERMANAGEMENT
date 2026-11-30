@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserDTO;
@@ -42,6 +43,7 @@ class UpdateUserValidatorTest {
   void shouldNotValidateRoleAssociationsInUpdateUserValidator() {
     UserDTO user = new UserDTO();
     user.setName("foo");
+    user.setRoles(Set.of("HEE Trust Observer"));
 
     // Roles/associations are now validated by UserResource via RoleAssociationValidator.
     assertDoesNotThrow(() -> updateUserValidator.validate(user, "foo"));

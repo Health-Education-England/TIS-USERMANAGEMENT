@@ -50,8 +50,10 @@ class RoleAssociationValidatorTest {
 
   @Test
   void shouldThrowWhenValidateCalledWithMissingAssociations() {
+    Set<String> roles = Set.of(TRUST_OBSERVER);
+
     UserCreationException exception = assertThrows(UserCreationException.class,
-        () -> roleAssociationValidator.validate(Set.of(TRUST_OBSERVER), null, null));
+        () -> roleAssociationValidator.validate(roles, null, null));
 
     assertEquals(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE, exception.getMessage());
   }
