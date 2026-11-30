@@ -1,7 +1,5 @@
 package uk.nhs.hee.tis.usermanagement.validation;
 
-import java.util.List;
-import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserDTO;
@@ -13,16 +11,14 @@ import uk.nhs.hee.tis.usermanagement.exception.UpdateUserException;
 @Component
 public class UpdateUserValidator {
 
-  private final RoleAssociationValidator roleAssociationValidator;
-
   /**
-   * Constructor for UpdateUserValidator.
+   * Run all update-user validations.
    *
-   * @param roleAssociationValidator RoleAssociationValidator to use for role association
-   *                                 validation
+   * @param user     The update-user request payload
+   * @param username The username path variable
    */
-  public UpdateUserValidator(RoleAssociationValidator roleAssociationValidator) {
-    this.roleAssociationValidator = roleAssociationValidator;
+  public void validate(UserDTO user, String username) {
+    validateUsernameMatchesPath(user, username);
   }
 
   /**
@@ -36,19 +32,4 @@ public class UpdateUserValidator {
       throw new UpdateUserException("Username in request body must match username in path.");
     }
   }
-
-  /**
-   * Validate role-specific trust/programme association requirements.
-   *
-   * @param user The update-user request payload
-   */
-  public void validateRoleAssociations(UserDTO user) {
-    List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
-        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
-
-    if (!roleValidationErrors.isEmpty()) {
-      throw new UpdateUserException(String.join("; ", roleValidationErrors));
-    }
-  }
 }
-

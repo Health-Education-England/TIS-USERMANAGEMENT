@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Component;
+import uk.nhs.hee.tis.usermanagement.exception.UserCreationException;
 
 /**
  * Validates role-specific trust/programme association requirements.
@@ -47,5 +48,24 @@ public class RoleAssociationValidator {
 
     return errors;
   }
+
+  /**
+   * Validate role association requirements.
+   *
+   * @param roles                The user roles being validated
+   * @param associatedTrusts     Associated trusts supplied in the request
+   * @param associatedProgrammes Associated programmes supplied in the request
+   */
+  public void validate(
+      Set<String> roles,
+      Set<String> associatedTrusts,
+      Set<String> associatedProgrammes) {
+
+    List<String> errors = getRoleAssociationErrors(roles, associatedTrusts, associatedProgrammes);
+    if (!errors.isEmpty()) {
+      throw new UserCreationException(String.join("; ", errors));
+    }
+  }
+
 }
 

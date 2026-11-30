@@ -65,7 +65,6 @@ import uk.nhs.hee.tis.usermanagement.exception.UserNotFoundException;
 import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
 import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
-import uk.nhs.hee.tis.usermanagement.validation.PasswordValidator;
 import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
 import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
@@ -113,12 +112,11 @@ class UserResourceTest {
   @BeforeEach
   void setUp() {
     CreateUserValidator createUserValidator = new CreateUserValidator(mockFacade);
-    PasswordValidator passwordValidator = new PasswordValidator();
     RoleAssociationValidator roleAssociationValidator = new RoleAssociationValidator();
-    UpdateUserValidator updateUserValidator = new UpdateUserValidator(roleAssociationValidator);
+    UpdateUserValidator updateUserValidator = new UpdateUserValidator();
     mockMvc = MockMvcBuilders.standaloneSetup(
-            new UserResource(mockFacade, emailServiceMock, "keycloak", createUserValidator,
-                passwordValidator, roleAssociationValidator, updateUserValidator))
+            new UserResource(mockFacade, emailServiceMock, createUserValidator,
+                roleAssociationValidator, updateUserValidator))
         .setCustomArgumentResolvers(pageableArgumentResolver)
         .setControllerAdvice(advice)
         .setMessageConverters(jacksonMessageConverter).build();
@@ -195,35 +193,6 @@ class UserResourceTest {
     assertThat(actual.getPassword(), is("hunter12"));
   }
 
-  @Test
-  void shouldRejectCreateUserWhenPasswordsDoNotMatchForNonCognito() throws Exception {
-    String newUserJson = "{ \"name\": \"newUser\", \"password\": \"hunter12\","
-        + " \"confirmPassword\": \"hunter13\" }";
-
-    mockMvc.perform(post("/api/users")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(newUserJson))
-        .andExpect(status().isInternalServerError())
-        .andExpect(content().string("\"Passwords do not match\""));
-
-    verify(mockFacade, never()).publishUserCreationRequestedEvent(any(CreateUserDTO.class));
-  }
-
-  @Test
-  void shouldRejectCreateUserWhenPasswordTooShortForNonCognito() throws Exception {
-    String newUserJson = "{ \"name\": \"newUser\", \"password\": \"hunter1\","
-        + " \"confirmPassword\": \"hunter1\" }";
-
-    mockMvc.perform(post("/api/users")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(newUserJson))
-        .andExpect(status().isInternalServerError())
-        .andExpect(content().string(
-            "\"Password needs to be at least " + PasswordValidator.REQUIRED_PASSWORD_LENGTH
-                + " chars long\""));
-
-    verify(mockFacade, never()).publishUserCreationRequestedEvent(any(CreateUserDTO.class));
-  }
 
   @Test
   void shouldRespondBadRequestWhenCreatingExistingUser() throws Exception {

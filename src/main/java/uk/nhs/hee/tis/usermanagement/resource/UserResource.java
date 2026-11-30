@@ -24,8 +24,6 @@ package uk.nhs.hee.tis.usermanagement.resource;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -44,11 +42,10 @@ import software.amazon.awssdk.services.ses.model.SesException;
 import uk.nhs.hee.tis.usermanagement.DTOs.CreateUserDTO;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserAuthEventDto;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserDTO;
-import uk.nhs.hee.tis.usermanagement.exception.UserCreationException;
+import uk.nhs.hee.tis.usermanagement.exception.UpdateUserException;
 import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
 import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
-import uk.nhs.hee.tis.usermanagement.validation.PasswordValidator;
 import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
 import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
@@ -68,9 +65,7 @@ public class UserResource {
   private static final String MESSAGE = "message";
   private final UserManagementFacade userFacade;
   private final EmailService emailService;
-  private final String authProvider;
   private final CreateUserValidator createUserValidator;
-  private final PasswordValidator passwordValidator;
   private final RoleAssociationValidator roleAssociationValidator;
   private final UpdateUserValidator updateUserValidator;
 
@@ -79,23 +74,17 @@ public class UserResource {
    *
    * @param userFacade               the user management facade
    * @param emailService             the email service
-   * @param authProvider             the authentication provider
    * @param createUserValidator      the create user validator
-   * @param passwordValidator        the password validator
    * @param roleAssociationValidator the role association validator
    * @param updateUserValidator      the update user validator
    */
   public UserResource(UserManagementFacade userFacade, EmailService emailService,
-      @Value("${application.authentication-provider}") String authProvider,
       CreateUserValidator createUserValidator,
-      PasswordValidator passwordValidator,
       RoleAssociationValidator roleAssociationValidator,
       UpdateUserValidator updateUserValidator) {
     this.userFacade = userFacade;
     this.emailService = emailService;
-    this.authProvider = authProvider;
     this.createUserValidator = createUserValidator;
-    this.passwordValidator = passwordValidator;
     this.roleAssociationValidator = roleAssociationValidator;
     this.updateUserValidator = updateUserValidator;
   }
@@ -140,19 +129,6 @@ public class UserResource {
   }
 
   /**
-   * Returns maintenance notification content in JSON format.
-   *
-   * @return A message describing the maintenance state
-   */
-  @GetMapping("/maintenance/userNotification")
-  public Map<String, String> getMaintenanceNotification() {
-    return Map.of(
-        MESSAGE, "User management is currently undergoing maintenance. "
-            + "Please try again later."
-    );
-  }
-
-  /**
    * Creates a new user.
    *
    * @param user Complete information needed to create a user across backend services
@@ -162,22 +138,9 @@ public class UserResource {
   @PreAuthorize("hasAuthority('heeuser:add:modify')")
   @PostMapping
   public ResponseEntity<CreateUserDTO> createUser(@RequestBody CreateUserDTO user) {
-    createUserValidator.validateNameAndEmail(user);
-
-    List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
+    createUserValidator.validate(user);
+    roleAssociationValidator.validate(
         user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
-    if (!roleValidationErrors.isEmpty()) {
-      throw new UserCreationException(String.join("; ", roleValidationErrors));
-    }
-
-    createUserValidator.validateUsernameAvailable(user.getName());
-
-    if (!"cognito".equalsIgnoreCase(authProvider)
-        && (StringUtils.isNotEmpty(user.getPassword())
-        || StringUtils.isNotEmpty(user.getConfirmPassword()))) {
-      passwordValidator.validatePasswordsMatch(user.getPassword(), user.getConfirmPassword());
-      passwordValidator.validatePasswordLength(user.getPassword());
-    }
 
     userFacade.publishUserCreationRequestedEvent(user);
     return ResponseEntity.accepted().build();
@@ -195,8 +158,14 @@ public class UserResource {
   @PutMapping("/{username}")
   public ResponseEntity<UserDTO> updateUser(@RequestBody UserDTO user,
       @PathVariable String username) {
-    updateUserValidator.validateUsernameMatchesPath(user, username);
-    updateUserValidator.validateRoleAssociations(user);
+    updateUserValidator.validate(user, username);
+
+    List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
+        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
+    if (!roleValidationErrors.isEmpty()) {
+      throw new UpdateUserException(String.join("; ", roleValidationErrors));
+    }
+
     userFacade.updateSingleUser(user);
     return ResponseEntity.accepted().build();
   }

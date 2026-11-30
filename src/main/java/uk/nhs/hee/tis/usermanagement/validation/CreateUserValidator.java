@@ -21,6 +21,16 @@ public class CreateUserValidator {
   }
 
   /**
+   * Run all create-user validations.
+   *
+   * @param user The create-user request payload
+   */
+  public void validate(CreateUserDTO user) {
+    validateNameAndEmail(user);
+    validateUsernameAvailable(user.getName());
+  }
+
+  /**
    * Validate username and email formatting constraints.
    *
    * @param user The create-user request payload
