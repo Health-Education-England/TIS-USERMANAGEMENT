@@ -21,15 +21,9 @@
 
 package uk.nhs.hee.tis.usermanagement.resource;
 
-import static uk.nhs.hee.tis.usermanagement.constants.UserRoleConstants.ROLES_REQUIRING_PROGRAMME;
-import static uk.nhs.hee.tis.usermanagement.constants.UserRoleConstants.ROLES_REQUIRING_TRUST;
-
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -50,12 +44,13 @@ import software.amazon.awssdk.services.ses.model.SesException;
 import uk.nhs.hee.tis.usermanagement.DTOs.CreateUserDTO;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserAuthEventDto;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserDTO;
-import uk.nhs.hee.tis.usermanagement.exception.UpdateUserException;
 import uk.nhs.hee.tis.usermanagement.exception.UserCreationException;
 import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
 import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
 import uk.nhs.hee.tis.usermanagement.validation.PasswordValidator;
+import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
+import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
 /**
  * Resource that exposes user functionality which is expected to be supported.
@@ -71,37 +66,38 @@ public class UserResource {
   private static final String ERROR_TYPE = "errorType";
   private static final String ERROR_CODE = "errorCode";
   private static final String MESSAGE = "message";
-  private static final String TRUST_REQUIRED_MESSAGE =
-      "At least one Trust must be selected for the role";
-  private static final String PROGRAMME_REQUIRED_MESSAGE =
-      "At least one programme must be selected for the role";
-
   private final UserManagementFacade userFacade;
   private final EmailService emailService;
   private final String authProvider;
   private final CreateUserValidator createUserValidator;
   private final PasswordValidator passwordValidator;
-
-  private final UpdateUserValidator updateUserValidator = new UpdateUserValidator();
+  private final RoleAssociationValidator roleAssociationValidator;
+  private final UpdateUserValidator updateUserValidator;
 
   /**
    * Constructor for the UserResource class.
    *
-   * @param userFacade          the user management facade
-   * @param emailService        the email service
-   * @param authProvider        the authentication provider
-   * @param createUserValidator the create user validator
-   * @param passwordValidator   the password validator
+   * @param userFacade               the user management facade
+   * @param emailService             the email service
+   * @param authProvider             the authentication provider
+   * @param createUserValidator      the create user validator
+   * @param passwordValidator        the password validator
+   * @param roleAssociationValidator the role association validator
+   * @param updateUserValidator      the update user validator
    */
   public UserResource(UserManagementFacade userFacade, EmailService emailService,
       @Value("${application.authentication-provider}") String authProvider,
       CreateUserValidator createUserValidator,
-      PasswordValidator passwordValidator) {
+      PasswordValidator passwordValidator,
+      RoleAssociationValidator roleAssociationValidator,
+      UpdateUserValidator updateUserValidator) {
     this.userFacade = userFacade;
     this.emailService = emailService;
     this.authProvider = authProvider;
     this.createUserValidator = createUserValidator;
     this.passwordValidator = passwordValidator;
+    this.roleAssociationValidator = roleAssociationValidator;
+    this.updateUserValidator = updateUserValidator;
   }
 
   /**
@@ -151,7 +147,7 @@ public class UserResource {
   @GetMapping("/maintenance/userNotification")
   public Map<String, String> getMaintenanceNotification() {
     return Map.of(
-        MESSAGE, "User Management is currently under maintenance. "
+        MESSAGE, "User management is currently undergoing maintenance. "
             + "Please try again later."
     );
   }
@@ -161,15 +157,15 @@ public class UserResource {
    *
    * @param user Complete information needed to create a user across backend services
    * @return The response entity indicates if the request was accepted but does not guarantee that
-   *     the user was successfully created in all backends
+   * the user was successfully created in all backends
    */
   @PreAuthorize("hasAuthority('heeuser:add:modify')")
   @PostMapping
   public ResponseEntity<CreateUserDTO> createUser(@RequestBody CreateUserDTO user) {
     createUserValidator.validateNameAndEmail(user);
 
-    List<String> roleValidationErrors = validateRoleAssociations(user.getRoles(),
-        user.getAssociatedTrusts(), user.getAssociatedProgrammes());
+    List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
+        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
     if (!roleValidationErrors.isEmpty()) {
       throw new UserCreationException(String.join("; ", roleValidationErrors));
     }
@@ -193,13 +189,14 @@ public class UserResource {
    * @param user     The full user details with the changes to save
    * @param username The username, which is expected to be the same as {@code  user.getName()}
    * @return The {@link ResponseEntity} indicating the request has been accepted and should be
-   *     updated
+   * updated
    */
   @PreAuthorize("hasAuthority('heeuser:add:modify')")
   @PutMapping("/{username}")
   public ResponseEntity<UserDTO> updateUser(@RequestBody UserDTO user,
       @PathVariable String username) {
-    updateUserValidator.validate(user, username);
+    updateUserValidator.validateUsernameMatchesPath(user, username);
+    updateUserValidator.validateRoleAssociations(user);
     userFacade.updateSingleUser(user);
     return ResponseEntity.accepted().build();
   }
@@ -209,7 +206,7 @@ public class UserResource {
    *
    * @param username The username of the user to delete
    * @return The {@link ResponseEntity} indicating the request has been accepted and should be
-   *     deleted
+   * deleted
    */
   @PreAuthorize("hasAuthority('heeuser:delete') and hasAuthority('profile:delete:entities') ")
   @DeleteMapping("/{username}")
@@ -278,40 +275,4 @@ public class UserResource {
     }
   }
 
-  /**
-   * Validates update-user requests.
-   */
-  private static class UpdateUserValidator {
-
-    public void validate(UserDTO user, String username) {
-      if (!StringUtils.equals(user.getName(), username)) {
-        throw new UpdateUserException("Username in request body must match username in path.");
-      }
-
-      List<String> roleValidationErrors = validateRoleAssociations(user.getRoles(),
-          user.getAssociatedTrusts(), user.getAssociatedProgrammes());
-      if (!roleValidationErrors.isEmpty()) {
-        throw new UpdateUserException(String.join("; ", roleValidationErrors));
-      }
-    }
-  }
-
-  private static List<String> validateRoleAssociations(
-      Set<String> roles,
-      Set<String> associatedTrusts,
-      Set<String> associatedProgrammes) {
-
-    List<String> errors = new ArrayList<>();
-
-    if (CollectionUtils.containsAny(roles, ROLES_REQUIRING_TRUST)
-        && CollectionUtils.isEmpty(associatedTrusts)) {
-      errors.add(TRUST_REQUIRED_MESSAGE);
-    }
-
-    if (CollectionUtils.containsAny(roles, ROLES_REQUIRING_PROGRAMME)
-        && CollectionUtils.isEmpty(associatedProgrammes)) {
-      errors.add(PROGRAMME_REQUIRED_MESSAGE);
-    }
-    return errors;
-  }
 }

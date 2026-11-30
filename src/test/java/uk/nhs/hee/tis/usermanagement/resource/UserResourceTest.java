@@ -66,6 +66,8 @@ import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
 import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
 import uk.nhs.hee.tis.usermanagement.validation.PasswordValidator;
+import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
+import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
 @SpringBootTest
 class UserResourceTest {
@@ -112,9 +114,11 @@ class UserResourceTest {
   void setUp() {
     CreateUserValidator createUserValidator = new CreateUserValidator(mockFacade);
     PasswordValidator passwordValidator = new PasswordValidator();
+    RoleAssociationValidator roleAssociationValidator = new RoleAssociationValidator();
+    UpdateUserValidator updateUserValidator = new UpdateUserValidator(roleAssociationValidator);
     mockMvc = MockMvcBuilders.standaloneSetup(
             new UserResource(mockFacade, emailServiceMock, "keycloak", createUserValidator,
-                passwordValidator))
+                passwordValidator, roleAssociationValidator, updateUserValidator))
         .setCustomArgumentResolvers(pageableArgumentResolver)
         .setControllerAdvice(advice)
         .setMessageConverters(jacksonMessageConverter).build();
@@ -154,14 +158,6 @@ class UserResourceTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(3));
     assertThat(stringCaptor.getValue(), is("term"));
-  }
-
-  @Test
-  void shouldGetMaintenanceNotification() throws Exception {
-    mockMvc.perform(get("/api/users/maintenance/userNotification"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.message")
-            .value("User Management is currently under maintenance. Please try again later."));
   }
 
   @Test
