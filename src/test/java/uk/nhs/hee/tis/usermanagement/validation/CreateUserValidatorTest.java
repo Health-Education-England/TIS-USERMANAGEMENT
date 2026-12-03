@@ -3,8 +3,10 @@ package uk.nhs.hee.tis.usermanagement.validation;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,12 +26,14 @@ class CreateUserValidatorTest {
 
   @Mock
   private UserManagementFacade userManagementFacade;
+  @Mock
+  private RoleAssociationValidator roleAssociationValidator;
 
   private CreateUserValidator createUserValidator;
 
   @BeforeEach
   void setUp() {
-    createUserValidator = new CreateUserValidator(userManagementFacade);
+    createUserValidator = new CreateUserValidator(userManagementFacade, roleAssociationValidator);
   }
 
   @ParameterizedTest
@@ -63,6 +67,22 @@ class CreateUserValidatorTest {
     when(userManagementFacade.getUserByNameIgnoreCase(username)).thenReturn(null);
 
     assertDoesNotThrow(() -> createUserValidator.validateUsernameAvailable(username));
+  }
+
+  @Test
+  void shouldThrowWhenRoleAssociationValidationFails() {
+    CreateUserDTO user = new CreateUserDTO();
+    user.setName("new.user");
+    user.setEmailAddress("new.user@nhs.net");
+
+    when(userManagementFacade.getUserByNameIgnoreCase("new.user")).thenReturn(null);
+    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any()))
+        .thenReturn(List.of(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE));
+
+    UserCreationException exception = assertThrows(UserCreationException.class,
+        () -> createUserValidator.validate(user));
+
+    assertEquals(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE, exception.getMessage());
   }
 
   private static Stream<Arguments> invalidNameAndEmailInputs() {

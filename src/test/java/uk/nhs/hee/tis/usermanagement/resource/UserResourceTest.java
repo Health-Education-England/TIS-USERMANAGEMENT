@@ -64,6 +64,9 @@ import uk.nhs.hee.tis.usermanagement.exception.UpdateUserException;
 import uk.nhs.hee.tis.usermanagement.exception.UserNotFoundException;
 import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
+import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
+import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
+import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
 @SpringBootTest
 class UserResourceTest {
@@ -108,7 +111,13 @@ class UserResourceTest {
 
   @BeforeEach
   void setUp() {
-    mockMvc = MockMvcBuilders.standaloneSetup(new UserResource(mockFacade, emailServiceMock))
+    RoleAssociationValidator roleAssociationValidator = new RoleAssociationValidator();
+    CreateUserValidator createUserValidator = new CreateUserValidator(
+        mockFacade, roleAssociationValidator);
+    UpdateUserValidator updateUserValidator = new UpdateUserValidator(roleAssociationValidator);
+    mockMvc = MockMvcBuilders.standaloneSetup(
+            new UserResource(mockFacade, emailServiceMock, createUserValidator,
+                updateUserValidator))
         .setCustomArgumentResolvers(pageableArgumentResolver)
         .setControllerAdvice(advice)
         .setMessageConverters(jacksonMessageConverter).build();
@@ -172,7 +181,8 @@ class UserResourceTest {
 
   @Test
   void shouldCreateUser() throws Exception {
-    String newUserJson = "{ \"name\": \"newUser\", \"password\": \"hunter1\" }";
+    String newUserJson = "{ \"name\": \"newUser\", \"password\": \"hunter12\","
+        + " \"confirmPassword\": \"hunter12\" }";
     mockMvc.perform(post("/api/users")
             .contentType(MediaType.APPLICATION_JSON)
             .content(newUserJson))
@@ -181,8 +191,9 @@ class UserResourceTest {
     verify(mockFacade).publishUserCreationRequestedEvent(createCaptor.capture());
     CreateUserDTO actual = createCaptor.getValue();
     assertThat(actual.getName(), is("newUser"));
-    assertThat(actual.getPassword(), is("hunter1"));
+    assertThat(actual.getPassword(), is("hunter12"));
   }
+
 
   @Test
   void shouldRespondBadRequestWhenCreatingExistingUser() throws Exception {
@@ -194,7 +205,7 @@ class UserResourceTest {
             .content(newUserJson))
         .andExpect(status().isInternalServerError())
         .andExpect(
-            content().string(is("\"Cannot create user because the username already exists.\"")));
+            content().string(is("\"Cannot create user, the username already exists\"")));
 
     verify(mockFacade, never()).publishUserCreationRequestedEvent(any(CreateUserDTO.class));
   }
@@ -207,7 +218,7 @@ class UserResourceTest {
             .content(newUserJson))
         .andExpect(status().isInternalServerError())
         .andExpect(
-            content().string(stringContainsInOrder("name", "whitespace")));
+            content().string("\"Cannot create user, username shouldn't contain white spaces\""));
 
     verifyNoInteractions(mockFacade);
   }
@@ -220,7 +231,7 @@ class UserResourceTest {
             .content(newUserJson))
         .andExpect(status().isInternalServerError())
         .andExpect(
-            content().string(stringContainsInOrder("Email", "whitespace")));
+            content().string("\"Cannot create user, email address shouldn't contain white spaces\""));
 
     verifyNoInteractions(mockFacade);
   }
