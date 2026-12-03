@@ -1,14 +1,12 @@
 package uk.nhs.hee.tis.usermanagement.validation;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import uk.nhs.hee.tis.usermanagement.exception.UserCreationException;
 
 class RoleAssociationValidatorTest {
 
@@ -45,23 +43,6 @@ class RoleAssociationValidatorTest {
     List<String> errors = roleAssociationValidator.getRoleAssociationErrors(
         Set.of(TRUST_OBSERVER, PROGRAMME_OBSERVER), Set.of(TRUST_A), Set.of(PROGRAMME_A));
 
-    assertEquals(List.of(), errors);
-  }
-
-  @Test
-  void shouldThrowWhenValidateCalledWithMissingAssociations() {
-    Set<String> roles = Set.of(TRUST_OBSERVER);
-
-    UserCreationException exception = assertThrows(UserCreationException.class,
-        () -> roleAssociationValidator.validate(roles, null, null));
-
-    assertEquals(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE, exception.getMessage());
-  }
-
-  @Test
-  void shouldNotThrowWhenValidateCalledWithRequiredAssociations() {
-    assertDoesNotThrow(
-        () -> roleAssociationValidator.validate(Set.of(TRUST_OBSERVER, PROGRAMME_OBSERVER),
-            Set.of(TRUST_A), Set.of(PROGRAMME_A)));
+    assertTrue(errors.isEmpty());
   }
 }

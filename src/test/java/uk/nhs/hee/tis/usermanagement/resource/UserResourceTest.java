@@ -111,12 +111,13 @@ class UserResourceTest {
 
   @BeforeEach
   void setUp() {
-    CreateUserValidator createUserValidator = new CreateUserValidator(mockFacade);
     RoleAssociationValidator roleAssociationValidator = new RoleAssociationValidator();
-    UpdateUserValidator updateUserValidator = new UpdateUserValidator();
+    CreateUserValidator createUserValidator = new CreateUserValidator(
+        mockFacade, roleAssociationValidator);
+    UpdateUserValidator updateUserValidator = new UpdateUserValidator(roleAssociationValidator);
     mockMvc = MockMvcBuilders.standaloneSetup(
             new UserResource(mockFacade, emailServiceMock, createUserValidator,
-                roleAssociationValidator, updateUserValidator))
+                updateUserValidator))
         .setCustomArgumentResolvers(pageableArgumentResolver)
         .setControllerAdvice(advice)
         .setMessageConverters(jacksonMessageConverter).build();

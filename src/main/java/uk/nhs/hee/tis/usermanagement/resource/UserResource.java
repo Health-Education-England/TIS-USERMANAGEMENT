@@ -42,11 +42,9 @@ import software.amazon.awssdk.services.ses.model.SesException;
 import uk.nhs.hee.tis.usermanagement.DTOs.CreateUserDTO;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserAuthEventDto;
 import uk.nhs.hee.tis.usermanagement.DTOs.UserDTO;
-import uk.nhs.hee.tis.usermanagement.exception.UpdateUserException;
 import uk.nhs.hee.tis.usermanagement.facade.UserManagementFacade;
 import uk.nhs.hee.tis.usermanagement.service.EmailService;
 import uk.nhs.hee.tis.usermanagement.validation.CreateUserValidator;
-import uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator;
 import uk.nhs.hee.tis.usermanagement.validation.UpdateUserValidator;
 
 /**
@@ -66,7 +64,6 @@ public class UserResource {
   private final UserManagementFacade userFacade;
   private final EmailService emailService;
   private final CreateUserValidator createUserValidator;
-  private final RoleAssociationValidator roleAssociationValidator;
   private final UpdateUserValidator updateUserValidator;
 
   /**
@@ -75,17 +72,14 @@ public class UserResource {
    * @param userFacade               the user management facade
    * @param emailService             the email service
    * @param createUserValidator      the create user validator
-   * @param roleAssociationValidator the role association validator
    * @param updateUserValidator      the update user validator
    */
   public UserResource(UserManagementFacade userFacade, EmailService emailService,
       CreateUserValidator createUserValidator,
-      RoleAssociationValidator roleAssociationValidator,
       UpdateUserValidator updateUserValidator) {
     this.userFacade = userFacade;
     this.emailService = emailService;
     this.createUserValidator = createUserValidator;
-    this.roleAssociationValidator = roleAssociationValidator;
     this.updateUserValidator = updateUserValidator;
   }
 
@@ -139,8 +133,6 @@ public class UserResource {
   @PostMapping
   public ResponseEntity<CreateUserDTO> createUser(@RequestBody CreateUserDTO user) {
     createUserValidator.validate(user);
-    roleAssociationValidator.validate(
-        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
 
     userFacade.publishUserCreationRequestedEvent(user);
     return ResponseEntity.accepted().build();
@@ -160,11 +152,6 @@ public class UserResource {
       @PathVariable String username) {
     updateUserValidator.validate(user, username);
 
-    List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
-        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
-    if (!roleValidationErrors.isEmpty()) {
-      throw new UpdateUserException(String.join("; ", roleValidationErrors));
-    }
 
     userFacade.updateSingleUser(user);
     return ResponseEntity.accepted().build();
