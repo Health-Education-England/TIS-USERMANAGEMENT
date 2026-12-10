@@ -34,7 +34,7 @@ class UpdateUserValidatorTest {
     UserDTO user = new UserDTO();
     user.setName("foo");
 
-    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any()))
+    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any(), any()))
         .thenReturn(List.of());
 
     assertDoesNotThrow(() -> updateUserValidator.validate(user, "foo"));
@@ -58,7 +58,7 @@ class UpdateUserValidatorTest {
     user.setName("foo");
     user.setRoles(Set.of("HEE Trust Observer"));
 
-    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any()))
+    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any(), any()))
         .thenReturn(List.of(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE));
 
     UpdateUserException exception = assertThrows(UpdateUserException.class,

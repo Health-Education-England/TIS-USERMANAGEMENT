@@ -19,6 +19,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator.DBC_REQUIRED_MESSAGE;
+import static uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator.PROGRAMME_REQUIRED_MESSAGE;
+import static uk.nhs.hee.tis.usermanagement.validation.RoleAssociationValidator.TRUST_REQUIRED_MESSAGE;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
@@ -75,13 +78,10 @@ class UserResourceTest {
   private static final String TRUST_ADMIN = "HEE Trust Admin";
   private static final String PROGRAMME_OBSERVER = "HEE Programme Observer";
   private static final String PROGRAMME_ADMIN = "HEE Programme Admin";
+  private static final String LEAD_EMPLOYER = "Lead Employer";
   private static final String TRUST_A = "Trust A";
   private static final String PROGRAMME_A = "Programme A";
-
-  private static final String TRUST_REQUIRED_MESSAGE =
-      "At least one Trust must be selected for the role";
-  private static final String PROGRAMME_REQUIRED_MESSAGE =
-      "At least one programme must be selected for the role";
+  private static final String LOCAL_OFFICE_A = "Local Office A";
 
   private MockMvc mockMvc;
 
@@ -484,10 +484,8 @@ class UserResourceTest {
 
   @ParameterizedTest
   @MethodSource("validRoleAssociations")
-  void shouldCreateUserWhenRoleHasRequiredAssociation(
-      String role,
-      String trust,
-      String programme) throws Exception {
+  void shouldCreateUserWhenRoleHasRequiredAssociation(String role, String trust, String programme,
+      String localOffice) throws Exception {
 
     CreateUserDTO user = new CreateUserDTO();
     user.setName("newuser");
@@ -500,6 +498,10 @@ class UserResourceTest {
 
     if (programme != null) {
       user.setAssociatedProgrammes(Set.of(programme));
+    }
+
+    if (localOffice != null) {
+      user.setLocalOffices(Set.of(localOffice));
     }
 
     String requestBody = jacksonMessageConverter.getObjectMapper()
@@ -528,9 +530,8 @@ class UserResourceTest {
 
   @ParameterizedTest
   @MethodSource("validRoleAssociations")
-  void shouldUpdateUserWhenRoleHasRequiredAssociation(
-      String role, String trust,
-      String programme) throws Exception {
+  void shouldUpdateUserWhenRoleHasRequiredAssociation(String role, String trust, String programme,
+      String localOffice) throws Exception {
 
     UserDTO user = new UserDTO();
     user.setAuthId("123");
@@ -543,6 +544,10 @@ class UserResourceTest {
 
     if (programme != null) {
       user.setAssociatedProgrammes(Set.of(programme));
+    }
+
+    if (localOffice != null) {
+      user.setLocalOffices(Set.of(localOffice));
     }
 
     String requestBody = jacksonMessageConverter.getObjectMapper()
@@ -573,16 +578,18 @@ class UserResourceTest {
         Arguments.of(TRUST_OBSERVER, TRUST_REQUIRED_MESSAGE),
         Arguments.of(TRUST_ADMIN, TRUST_REQUIRED_MESSAGE),
         Arguments.of(PROGRAMME_OBSERVER, PROGRAMME_REQUIRED_MESSAGE),
-        Arguments.of(PROGRAMME_ADMIN, PROGRAMME_REQUIRED_MESSAGE)
+        Arguments.of(PROGRAMME_ADMIN, PROGRAMME_REQUIRED_MESSAGE),
+        Arguments.of(LEAD_EMPLOYER, DBC_REQUIRED_MESSAGE)
     );
   }
 
   private static Stream<Arguments> validRoleAssociations() {
     return Stream.of(
-        Arguments.of(TRUST_OBSERVER, TRUST_A, null),
-        Arguments.of(TRUST_ADMIN, TRUST_A, null),
-        Arguments.of(PROGRAMME_OBSERVER, null, PROGRAMME_A),
-        Arguments.of(PROGRAMME_ADMIN, null, PROGRAMME_A)
+        Arguments.of(TRUST_OBSERVER, TRUST_A, null, null),
+        Arguments.of(TRUST_ADMIN, TRUST_A, null, null),
+        Arguments.of(PROGRAMME_OBSERVER, null, PROGRAMME_A, null),
+        Arguments.of(PROGRAMME_ADMIN, null, PROGRAMME_A, null),
+        Arguments.of(LEAD_EMPLOYER, null, null, LOCAL_OFFICE_A)
     );
   }
 }

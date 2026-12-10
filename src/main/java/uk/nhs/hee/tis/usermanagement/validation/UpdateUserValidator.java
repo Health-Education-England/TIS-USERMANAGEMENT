@@ -51,7 +51,8 @@ public class UpdateUserValidator {
    */
   public void validateRoleAssociations(UserDTO user) {
     List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
-        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
+        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes(),
+        user.getLocalOffices());
     if (!roleValidationErrors.isEmpty()) {
       throw new UpdateUserException(String.join("; ", roleValidationErrors));
     }
