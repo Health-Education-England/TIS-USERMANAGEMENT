@@ -72,7 +72,8 @@ public class CreateUserValidator {
    */
   public void validateRoleAssociations(CreateUserDTO user) {
     List<String> roleValidationErrors = roleAssociationValidator.getRoleAssociationErrors(
-        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes());
+        user.getRoles(), user.getAssociatedTrusts(), user.getAssociatedProgrammes(),
+        user.getLocalOffices());
     if (!roleValidationErrors.isEmpty()) {
       throw new UserCreationException(String.join("; ", roleValidationErrors));
     }

@@ -152,7 +152,6 @@ public class UserResource {
       @PathVariable String username) {
     updateUserValidator.validate(user, username);
 
-
     userFacade.updateSingleUser(user);
     return ResponseEntity.accepted().build();
   }

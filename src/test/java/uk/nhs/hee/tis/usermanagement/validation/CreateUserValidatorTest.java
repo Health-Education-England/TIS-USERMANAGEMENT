@@ -76,7 +76,7 @@ class CreateUserValidatorTest {
     user.setEmailAddress("new.user@nhs.net");
 
     when(userManagementFacade.getUserByNameIgnoreCase("new.user")).thenReturn(null);
-    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any()))
+    when(roleAssociationValidator.getRoleAssociationErrors(any(), any(), any(), any()))
         .thenReturn(List.of(RoleAssociationValidator.TRUST_REQUIRED_MESSAGE));
 
     UserCreationException exception = assertThrows(UserCreationException.class,
