@@ -19,4 +19,8 @@ public final class UserRoleConstants {
       "HEE Programme Observer",
       "HEE Programme Admin"
   );
+
+  public static final Set<String> ROLES_REQUIRING_DBC = Set.of(
+      "Lead Employer"
+  );
 }
